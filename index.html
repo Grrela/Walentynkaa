@@ -5,6 +5,7 @@
 <title>Walentynka 💖</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>
+/* --- podstawowe --- */
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -18,8 +19,13 @@ body {
   overflow: hidden;
   text-align: center;
 }
+
+/* --- main (ukryte do czasu zaliczenia quizu) --- */
+#mainContent { display: none; width: 100%; }
+
+/* --- nagłówek i przyciski --- */
 h1 { color: white; padding: 0 20px; font-size: clamp(24px, 6vw, 36px); }
-.buttons { position: relative; width: 90vw; max-width: 360px; height: 220px; margin-top: 25px; }
+.buttons { position: relative; width: 90vw; max-width: 360px; height: 220px; margin: 18px auto 0; }
 button {
   position: absolute;
   width: 140px;
@@ -35,97 +41,227 @@ button:disabled { cursor: default; opacity: 0.85; }
 #yes { background: #2ecc71; color: white; left: 20px; top: 80px; }
 #no { background: #e74c3c; color: white; left: 180px; top: 80px; }
 
-/* ❤️ SERDUSZKA */
-.heart {
-  position: fixed;
-  bottom: -30px;
-  color: white;
-  animation: floatUp 3s linear forwards;
-  pointer-events: none;
-  z-index: 500;
-}
-@keyframes floatUp {
-  from { transform: translateY(0) scale(1); opacity: 1; }
-  to   { transform: translateY(-110vh) scale(1.5); opacity: 0; }
-}
+/* --- serduszka --- */
+.heart { position: fixed; bottom: -30px; color: white; animation: floatUp 3s linear forwards; pointer-events: none; z-index: 500;}
+@keyframes floatUp { from { transform: translateY(0) scale(1); opacity: 1; } to { transform: translateY(-110vh) scale(1.5); opacity: 0; } }
 
-/* Sekcja upload / info (mała, ukryta do czasu potrzeby) */
-#photoSection {
-  display: none;
-  margin-top: 18px;
-  color: white;
-  z-index: 10;
-}
+/* --- upload sekcja --- */
+#photoSection { display: none; margin-top: 18px; color: white; z-index: 10; }
 #photoSection input { font-size: 16px; }
 
-/* FULLSCREEN OVERLAY dla zdjęcia */
+/* --- fullscreen overlay zdjęcia --- */
 #overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: #000;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+  align-items: center; justify-content: center; z-index: 1000; opacity: 0; transition: opacity 600ms ease;
 }
-#overlay.visible { display: flex; }
-#overlay img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+#overlay.visible { display:flex; opacity:1; }
+#overlay img { width:100%; height:100%; object-fit:cover; transform:scale(1.04); filter: blur(6px) saturate(0.9); opacity:0; transition: filter 700ms ease, opacity 700ms ease, transform 700ms ease; }
+#overlay img.loaded { filter: blur(0) saturate(1); opacity:1; transform:scale(1); }
+#overlay .close { position:absolute; top:16px; right:16px; background:rgba(255,255,255,0.12); border:none; color:white; font-size:20px; padding:8px 10px; border-radius:10px; cursor:pointer; }
+
+/* --- QUIZ OVERLAY (blokuje dostęp do strony dopóki nie zaliczysz) --- */
+#quizOverlay {
+  position: fixed; inset: 0; display:flex; align-items:center; justify-content:center;
+  background: linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0.6));
+  z-index: 1200; padding: 20px;
 }
-#overlay .close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  background: rgba(255,255,255,0.15);
-  border: none;
-  color: white;
-  font-size: 20px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  backdrop-filter: blur(4px);
-  cursor: pointer;
+#quizCard {
+  width: 96%; max-width: 520px; background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+  border-radius: 12px; padding: 18px; color: white; box-shadow: 0 10px 30px rgba(0,0,0,0.45); text-align:left;
 }
-#overlay .close:active { transform: scale(0.98); }
+#quizCard h2 { margin:0 0 8px 0; font-size:18px; text-align:center; }
+#quizCard p.desc { margin:0 0 14px 0; color:#ffdfe6; text-align:center; }
+.question { font-size:16px; margin-bottom:12px; text-align:center; }
+.options { display:flex; flex-direction:column; gap:8px; margin-bottom:16px; }
+.option { background: rgba(255,255,255,0.03); padding:10px 12px; border-radius:8px; cursor:pointer; user-select:none; }
+.option.selected { outline: 2px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); }
+.quiz-actions { display:flex; gap:10px; justify-content:center; margin-top:6px; }
+.progress { text-align:center; font-size:13px; color:#fff9; margin-bottom:8px; }
+
+/* responsywność */
+@media (max-width: 420px) {
+  #quizCard { padding: 12px; }
+  .question { font-size:15px; }
+}
 </style>
 </head>
 <body>
-  <h1 id="question">Czy będziesz moją walentynką? 💘</h1>
 
-  <div class="buttons">
-    <button id="yes">Tak</button>
-    <button id="no">Nie</button>
+  <!-- QUIZ OVERLAY (uruchamia się na start) -->
+  <div id="quizOverlay" role="dialog" aria-modal="true">
+    <div id="quizCard" aria-live="polite">
+      <h2>Krótki quiz</h2>
+      <p class="desc">Odpowiedz na 5 pytań — po zaliczeniu zobaczysz pytanie walentynkowe :)</p>
+
+      <div class="progress" id="progressText">Pytanie 1 / 5</div>
+
+      <div id="questionWrap">
+        <div class="question" id="qText">Tu będzie pytanie</div>
+        <div class="options" id="optionsList"></div>
+      </div>
+
+      <div class="quiz-actions">
+        <button id="prevQ" disabled>Poprzednie</button>
+        <button id="nextQ">Dalej</button>
+        <button id="submitQuiz" style="display:none">Zakończ</button>
+      </div>
+
+      <div style="text-align:center; margin-top:10px;">
+        <button id="resetQuiz" style="background:transparent;border:1px solid rgba(255,255,255,0.08);padding:6px 10px;border-radius:8px;color:#fff;font-size:14px;">Resetuj quiz</button>
+      </div>
+    </div>
   </div>
 
-  <!-- jeśli brak domyślnego obrazu - użytkownik może wrzucić plik -->
-  <div id="photoSection">
-    <h2 style="color:white;margin:0 0 8px 0">Dodaj nasze zdjęcie 📸❤️</h2>
-    <input type="file" accept="image/*" id="photoInput">
-  </div>
+  <!-- GŁÓWNA ZAWARTOŚĆ (ukryta do czasu zaliczenia quizu) -->
+  <main id="mainContent" aria-hidden="true">
+    <h1 id="question">Czy będziesz moją walentynką? 💘</h1>
 
-  <!-- overlay fullscreen -->
+    <div class="buttons">
+      <button id="yes">Tak</button>
+      <button id="no">Nie</button>
+    </div>
+
+    <div id="photoSection">
+      <h2 style="color:white;margin:0 0 8px 0">Dodaj nasze zdjęcie 📸❤️</h2>
+      <input type="file" accept="image/*" id="photoInput">
+    </div>
+  </main>
+
+  <!-- overlay full-screen zdjęcia -->
   <div id="overlay" aria-hidden="true">
     <button class="close" id="closeOverlay" aria-label="Zamknij">✕</button>
     <img id="overlayImg" alt="Nasze zdjęcie">
   </div>
 
 <script>
+/* ====== KONFIGURACJA QUIZU (ZAMIEN NA SWOJE PYTANIA) ======
+Format: { q: "pytanie", options: ["opcja1","opcja2",...], correct: index_of_correct_option }
+Uzupełnij tu swoje 5 pytań i ustaw poprawne indeksy.
+*/
+const quizQuestions = [
+  { q: "Mój ulubiony kolor?", options: ["Zielony", "Czarny", "Żółty", "Różowy"], correct: 2 },    
+  { q: "O której godzinie się urodziłem?", options: ["11:32", "23:23", "09:51", "16:00"], correct: 3 }, 
+  { q: "Czy jestem zabawny?", options: ["TAK", "NIE"], correct: 0 },                              
+  { q: "Jeśli mógłbym mieć supermoc, to jaką?", options: ["Latanie", "Niewidzialność", "Super silny", "Laser w oczach"], correct: 1 },
+  { q: "Gdybym był napojem, to jakim byłbym?", options: ["Woda z cytryną", "Cola", "Kawa", "Smoothie"], correct: 2 } 
+]
+const requiredCorrect = quizQuestions.length; // ile poprawnych wymagasz (domyślnie wszystkie)
+
+/* ====== LOGIKA QUIZU ====== */
+let currentIndex = 0;
+const answers = new Array(quizQuestions.length).fill(null);
+
+const quizOverlay = document.getElementById('quizOverlay');
+const qText = document.getElementById('qText');
+const optionsList = document.getElementById('optionsList');
+const progressText = document.getElementById('progressText');
+const prevBtn = document.getElementById('prevQ');
+const nextBtn = document.getElementById('nextQ');
+const submitBtn = document.getElementById('submitQuiz');
+const resetQuizBtn = document.getElementById('resetQuiz');
+
+function renderQuestion(index) {
+  const item = quizQuestions[index];
+  qText.textContent = item.q;
+  optionsList.innerHTML = '';
+  item.options.forEach((opt, i) => {
+    const div = document.createElement('div');
+    div.className = 'option';
+    div.textContent = opt;
+    div.tabIndex = 0;
+    if (answers[index] === i) div.classList.add('selected');
+    div.addEventListener('click', () => {
+      answers[index] = i;
+      // odśwież listę
+      [...optionsList.children].forEach(c => c.classList.remove('selected'));
+      div.classList.add('selected');
+    });
+    // keyboard accessible (enter/space)
+    div.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); div.click(); }
+    });
+    optionsList.appendChild(div);
+  });
+  progressText.textContent = `Pytanie ${index+1} / ${quizQuestions.length}`;
+  prevBtn.disabled = (index === 0);
+  // pokaż przycisk 'Dalej' lub 'Zakończ'
+  if (index === quizQuestions.length - 1) {
+    nextBtn.style.display = 'none';
+    submitBtn.style.display = 'inline-block';
+  } else {
+    nextBtn.style.display = 'inline-block';
+    submitBtn.style.display = 'none';
+  }
+}
+
+prevBtn.addEventListener('click', () => {
+  if (currentIndex > 0) {
+    currentIndex--;
+    renderQuestion(currentIndex);
+  }
+});
+nextBtn.addEventListener('click', () => {
+  if (currentIndex < quizQuestions.length - 1) {
+    currentIndex++;
+    renderQuestion(currentIndex);
+  }
+});
+resetQuizBtn.addEventListener('click', () => {
+  for (let i=0;i<answers.length;i++) answers[i] = null;
+  currentIndex = 0;
+  renderQuestion(currentIndex);
+});
+
+submitBtn.addEventListener('click', () => {
+  // sprawdź ile poprawnych
+  let correct = 0;
+  for (let i=0;i<quizQuestions.length;i++) {
+    if (answers[i] === quizQuestions[i].correct) correct++;
+  }
+  if (correct >= requiredCorrect) {
+    // sukces
+    showQuizSuccess(correct);
+  } else {
+    // niezaliczenie — pokaż komunikat i pozwól poprawić
+    submitBtn.textContent = `Masz ${correct}/${quizQuestions.length} — spróbuj ponownie`;
+    setTimeout(() => submitBtn.textContent = 'Zakończ', 1600);
+    // lekki efekt wstrząsu
+    document.getElementById('quizCard').animate([
+      { transform: 'translateX(0)' },
+      { transform: 'translateX(-6px)' },
+      { transform: 'translateX(6px)' },
+      { transform: 'translateX(0)' }
+    ], { duration: 360, iterations: 1 });
+  }
+});
+
+function showQuizSuccess(score) {
+  // konfetti (jeśli biblioteka załadowana)
+  try { if (typeof confetti === 'function') confetti({ particleCount: 120, spread: 70, origin: { y: 0.4 } }); } catch(e){}
+  // ukryj overlay
+  quizOverlay.style.display = 'none';
+  // pokaż mainContent
+  const main = document.getElementById('mainContent');
+  main.style.display = 'block';
+  main.setAttribute('aria-hidden', 'false');
+  // opcjonalnie pokaż krótki tekst sukcesu
+  const questionEl = document.getElementById('question');
+  questionEl.textContent = `Świetnie — masz ${score}/${quizQuestions.length}! Czy będziesz moją walentynką? 💘`;
+}
+
+/* init quiz */
+renderQuestion(0);
+
+/* --- reszta strony (Tak/Nie, ruch przycisku, zdjęcie overlay) --- */
 const box = document.querySelector(".buttons");
 const yes = document.getElementById("yes");
 const no = document.getElementById("no");
-const question = document.getElementById("question");
+const questionMain = document.getElementById("question");
 const photoSection = document.getElementById("photoSection");
 const photoInput = document.getElementById("photoInput");
-const overlay = document.getElementById("overlay");
-const overlayImg = document.getElementById("overlayImg");
-const closeOverlay = document.getElementById("closeOverlay");
 
-/* Ustawienia */
-const requiredClicks = 5; // ile razy trzeba kliknąć "Tak"
+const requiredClicks = 5;
 let clickCount = 0;
-
-/* Zestaw wiadomości wyświetlanych przy kliknięciach (zamiast licznika) */
 const messages = [
   "Hehe, nie tak prosto ❤️",
   "Jeszcze trochę musisz się postarać...",
@@ -134,8 +270,6 @@ const messages = [
   "Złapiesz mnie w końcu? 😈"
 ];
 let msgIndex = 0;
-
-/* Ścieżka do domyślnego obrazka w repo (opcjonalnie) */
 const defaultImagePath = 'images/photo.jpg';
 
 function move(btn) {
@@ -145,7 +279,6 @@ function move(btn) {
   btn.style.left = Math.random() * maxX + "px";
   btn.style.top = Math.random() * maxY + "px";
 }
-
 yes.addEventListener("touchstart", () => move(yes));
 no.addEventListener("touchstart", () => move(no));
 yes.addEventListener("mouseover", () => { if (!yes.disabled) move(yes); });
@@ -154,16 +287,12 @@ no.addEventListener("mouseover", () => move(no));
 yes.addEventListener("click", () => {
   clickCount++;
   const remaining = requiredClicks - clickCount;
-
   if (remaining > 0) {
     const jumps = 4;
     const delay = 160;
     yes.disabled = true;
-
-    // Wyświetl inną wiadomość zamiast licznika
-    question.innerText = messages[msgIndex % messages.length];
+    questionMain.innerText = messages[msgIndex % messages.length];
     msgIndex++;
-
     for (let i = 0; i < jumps; i++) {
       setTimeout(() => {
         yes.style.transform = "scale(1.06)";
@@ -171,11 +300,9 @@ yes.addEventListener("click", () => {
         setTimeout(() => yes.style.transform = "", 120);
       }, i * delay);
     }
-
     setTimeout(() => { yes.disabled = false; }, jumps * delay + 80);
   } else {
-    // osiągnięto liczbę kliknięć — pokaż serduszka i zdjęcie fullscreen
-    question.innerText = "Wiedziałem! ❤️🥰";
+    questionMain.innerText = "Wiedziałem! ❤️🥰";
     createHearts();
     setTimeout(() => revealImageFullScreen(), 900);
   }
@@ -193,6 +320,11 @@ function createHearts() {
     setTimeout(() => h.remove(), 3500);
   }
 }
+
+/* overlay zdjęcia */
+const overlay = document.getElementById('overlay');
+const overlayImg = document.getElementById('overlayImg');
+const closeOverlay = document.getElementById('closeOverlay');
 
 function revealImageFullScreen() {
   fetch(defaultImagePath, { method: 'HEAD' }).then(res => {
@@ -218,9 +350,11 @@ photoInput.addEventListener('change', (e) => {
 });
 
 function showOverlayWithSrc(src) {
-  overlayImg.src = src;
   overlay.classList.add('visible');
   overlay.setAttribute('aria-hidden', 'false');
+  overlayImg.classList.remove('loaded');
+  overlayImg.src = src;
+  overlayImg.onload = () => requestAnimationFrame(() => overlayImg.classList.add('loaded'));
   document.documentElement.style.overflow = 'hidden';
   document.body.style.overflow = 'hidden';
 }
@@ -230,18 +364,33 @@ overlay.addEventListener('click', (e) => { if (e.target === overlay) hideOverlay
 function hideOverlay() {
   overlay.classList.remove('visible');
   overlay.setAttribute('aria-hidden', 'true');
+  overlayImg.classList.remove('loaded');
   overlayImg.src = '';
   document.documentElement.style.overflow = '';
   document.body.style.overflow = '';
   clickCount = 0;
-  question.innerText = "Czy będziesz moją walentynką? 💘";
+  questionMain.innerText = "Czy będziesz moją walentynką? 💘";
   msgIndex = 0;
 }
-
 overlayImg.addEventListener('error', () => {
   overlay.classList.remove('visible');
   photoSection.style.display = 'block';
   photoInput.click();
+});
+
+/* ładowanie konfetti (dla efektu po zaliczeniu) */
+(function loadConfetti() {
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js';
+  s.onload = () => {};
+  document.head.appendChild(s);
+})();
+
+/* accessibility: ESC zamyka overlay */
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (overlay.classList.contains('visible')) hideOverlay();
+  }
 });
 </script>
 </body>
